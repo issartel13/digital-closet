@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Rnd } from "react-rnd";
 
 import { signInWithRedirect } from "firebase/auth";
@@ -12,11 +12,23 @@ export default function Home() {
   const [selectedCategory, setSelectedCategory] =
     useState<string | null>(null);
 
-  const [outfitItems, setOutfitItems] = useState<any[]>([]);
+  const [outfitItems, setOutfitItems] =
+    useState<any[]>([]);
 
-  const [showModal, setShowModal] = useState(false);
+  const [savedOutfits, setSavedOutfits] =
+    useState<any[]>([]);
 
-  const [user, setUser] = useState<any>(null);
+  const [showModal, setShowModal] =
+    useState(false);
+
+  const [toolsOpen, setToolsOpen] =
+    useState(true);
+
+  const [outfitsOpen, setOutfitsOpen] =
+    useState(false);
+
+  const [user, setUser] =
+    useState<any>(null);
 
   const [newClothingName, setNewClothingName] =
     useState("");
@@ -27,16 +39,39 @@ export default function Home() {
   const [newClothingCategory, setNewClothingCategory] =
     useState("Tops");
 
+  const handleImageUpload = (
+    event: any
+  ) => {
+
+    const file = event.target.files[0];
+
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onloadend = () => {
+
+      setNewClothingImage(
+        reader.result as string
+      );
+
+    };
+
+    reader.readAsDataURL(file);
+  };
+
   const [clothes, setClothes] = useState({
 
     Tops: [
       {
+        id: 1,
         name: "Top blanco H&M largo",
         image:
           "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab",
       },
 
       {
+        id: 2,
         name: "Top negro Zara",
         image:
           "https://images.unsplash.com/photo-1503342217505-b0a15ec3261c",
@@ -45,6 +80,7 @@ export default function Home() {
 
     "Poleras Oversize": [
       {
+        id: 3,
         name: "Polera oversize gris",
         image:
           "https://images.unsplash.com/photo-1523398002811-999ca8dec234",
@@ -53,6 +89,7 @@ export default function Home() {
 
     Polerones: [
       {
+        id: 4,
         name: "Polerón gris Nike",
         image:
           "https://images.unsplash.com/photo-1503341504253-dff4815485f1",
@@ -61,6 +98,7 @@ export default function Home() {
 
     Camisas: [
       {
+        id: 5,
         name: "Camisa blanca formal",
         image:
           "https://images.unsplash.com/photo-1603252109303-2751441dd157",
@@ -69,6 +107,7 @@ export default function Home() {
 
     Chaquetas: [
       {
+        id: 6,
         name: "Chaqueta cuero negra",
         image:
           "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f",
@@ -77,6 +116,7 @@ export default function Home() {
 
     Jeans: [
       {
+        id: 7,
         name: "Jeans wide leg azul",
         image:
           "https://images.unsplash.com/photo-1541099649105-f69ad21f3246",
@@ -85,6 +125,7 @@ export default function Home() {
 
     Zapatos: [
       {
+        id: 8,
         name: "Jordan blancas",
         image:
           "https://images.unsplash.com/photo-1542291026-7eec264c27ff",
@@ -93,32 +134,94 @@ export default function Home() {
 
   });
 
-  const addToOutfit = (item: any) => {
+  useEffect(() => {
 
-    const alreadyExists = outfitItems.find(
-      (outfitItem) => outfitItem.name === item.name
+    const savedClothes = localStorage.getItem(
+      "digital-closet-clothes"
     );
 
-    if (alreadyExists) {
+    if (savedClothes) {
 
-      setOutfitItems(
-        outfitItems.filter(
-          (outfitItem) => outfitItem.name !== item.name
-        )
-      );
-
-    } else {
-
-      setOutfitItems([
-        ...outfitItems,
-        {
-          ...item,
-          x: 50,
-          y: 50,
-        },
-      ]);
+      setClothes(JSON.parse(savedClothes));
 
     }
+
+  }, []);
+
+  useEffect(() => {
+
+    localStorage.setItem(
+      "digital-closet-clothes",
+      JSON.stringify(clothes)
+    );
+
+  }, [clothes]);
+
+  useEffect(() => {
+
+    const saved = localStorage.getItem(
+      "digital-closet-outfits"
+    );
+
+    if (saved) {
+
+      setSavedOutfits(JSON.parse(saved));
+
+    }
+
+  }, []);
+
+  useEffect(() => {
+
+    localStorage.setItem(
+      "digital-closet-outfits",
+      JSON.stringify(savedOutfits)
+    );
+
+  }, [savedOutfits]);
+
+  const saveOutfit = () => {
+
+    if (outfitItems.length === 0) return;
+
+    const outfitName = prompt(
+      "Nombre del outfit"
+    );
+
+    if (!outfitName) return;
+
+    const newOutfit = {
+
+      id: Date.now(),
+
+      name: outfitName,
+
+      items: outfitItems
+
+    };
+
+    setSavedOutfits([
+      ...savedOutfits,
+      newOutfit
+    ]);
+
+  };
+
+  const addToOutfit = (item: any) => {
+
+
+
+    setOutfitItems([
+      ...outfitItems,
+      {
+        ...item,
+        outfitId: crypto.randomUUID(),
+        x: 50,
+        y: 50,
+      },
+    ]);
+
+
   };
 
   const loginWithGoogle = async () => {
@@ -139,13 +242,19 @@ export default function Home() {
 
   const createClothingItem = () => {
 
-    if (!newClothingName || !newClothingImage) return;
+    if (
+      !newClothingName ||
+      !newClothingImage
+    ) return;
 
-    const updatedClothes = { ...clothes };
+    const updatedClothes = {
+      ...clothes
+    };
 
     updatedClothes[
       newClothingCategory as keyof typeof clothes
     ].push({
+      id: Date.now(),
       name: newClothingName,
       image: newClothingImage,
     });
@@ -158,6 +267,7 @@ export default function Home() {
   };
 
   return (
+
     <main className="h-screen bg-zinc-100 flex">
 
       {/* Sidebar */}
@@ -175,15 +285,19 @@ export default function Home() {
               onClick={loginWithGoogle}
               className="w-full bg-black text-white py-3 rounded-xl"
             >
+
               Iniciar sesión con Google
+
             </button>
 
           ) : (
 
             <div className="text-sm text-zinc-600">
+
               Sesión iniciada como:
               <br />
               {user.email}
+
             </div>
 
           )}
@@ -209,7 +323,9 @@ export default function Home() {
                   : "hover:bg-zinc-100"
                   }`}
               >
+
                 {category}
+
               </button>
 
               {selectedCategory === category && (
@@ -218,14 +334,45 @@ export default function Home() {
 
                   {clothes[
                     category as keyof typeof clothes
-                  ].map((item, index) => (
+                  ].map((item: any) => (
 
                     <div
-                      key={index}
-                      onClick={() => addToOutfit(item)}
-                      className="text-sm text-zinc-600 hover:text-black cursor-pointer"
+                      key={`${category}-${item.id}`}
+                      className="flex items-center justify-between gap-2"
                     >
-                      • {item.name}
+
+                      <button
+                        onClick={() => addToOutfit(item)}
+                        className="flex-1 text-left text-sm text-zinc-600 hover:text-black"
+                      >
+
+                        • {item.name}
+
+                      </button>
+
+                      <button
+                        onClick={() => {
+
+                          const updatedClothes = {
+                            ...clothes,
+                            [category]: clothes[
+                              category as keyof typeof clothes
+                            ].filter(
+                              (clothing: any) =>
+                                clothing.id !== item.id
+                            )
+                          };
+
+                          setClothes(updatedClothes);
+
+                        }}
+                        className="text-red-400 hover:text-red-600 text-sm"
+                      >
+
+                        ✕
+
+                      </button>
+
                     </div>
 
                   ))}
@@ -244,8 +391,79 @@ export default function Home() {
           onClick={() => setShowModal(true)}
           className="mt-auto bg-black text-white rounded-xl py-3 hover:opacity-90"
         >
+
           + Agregar prenda
+
         </button>
+
+        <div className="mt-8">
+
+          <button
+            onClick={() =>
+              setOutfitsOpen(!outfitsOpen)
+            }
+            className={`w-full text-left p-3 rounded-xl transition ${outfitsOpen
+                ? "bg-black text-white"
+                : "hover:bg-zinc-100"
+              }`}
+          >
+
+            Mis Outfits
+
+          </button>
+
+          {outfitsOpen && (
+
+            <div className="ml-4 mt-2 space-y-2">
+
+              {savedOutfits.map((outfit) => (
+
+                <div
+                  key={outfit.id}
+                  className="flex items-center justify-between gap-2"
+                >
+
+                  <button
+                    onClick={() =>
+                      setOutfitItems(outfit.items)
+                    }
+                    className="flex-1 text-left text-sm text-zinc-600 hover:text-black"
+                  >
+
+                    • {outfit.name}
+
+                  </button>
+
+                  <button
+                    onClick={() => {
+
+                      const updatedOutfits =
+                        savedOutfits.filter(
+                          (saved) =>
+                            saved.id !== outfit.id
+                        );
+
+                      setSavedOutfits(
+                        updatedOutfits
+                      );
+
+                    }}
+                    className="text-red-400 hover:text-red-600 text-sm"
+                  >
+
+                    ✕
+
+                  </button>
+
+                </div>
+
+              ))}
+
+            </div>
+
+          )}
+
+        </div>
 
       </aside>
 
@@ -254,12 +472,27 @@ export default function Home() {
 
         <div className="mb-4 flex justify-end">
 
-          <button
-            onClick={() => setOutfitItems([])}
-            className="bg-black text-white px-5 py-2 rounded-xl hover:opacity-90 transition"
-          >
-            Limpiar Outfit
-          </button>
+          <div className="flex gap-3">
+
+            <button
+              onClick={() => setOutfitItems([])}
+              className="bg-black text-white px-5 py-2 rounded-xl hover:opacity-90 transition"
+            >
+
+              Limpiar Outfit
+
+            </button>
+
+            <button
+              onClick={saveOutfit}
+              className="bg-black text-white px-5 py-2 rounded-xl hover:opacity-90 transition"
+            >
+
+              Guardar Outfit
+
+            </button>
+
+          </div>
 
         </div>
 
@@ -268,53 +501,88 @@ export default function Home() {
           className="w-full h-full bg-white rounded-3xl border-2 border-dashed border-zinc-300 relative overflow-hidden"
         >
 
-          <>
-            {outfitItems.map((item, index) => (
+          {outfitItems.map((item, index) => (
 
-              <Rnd
-                key={index}
-                default={{
-                  x: item.x,
-                  y: item.y,
-                  width: 190,
-                  height: 320,
-                }}
-                bounds="parent"
-                onDragStop={(e, d) => {
+            <Rnd
+              key={item.outfitId}
+              size={{
+                width: item.width ? item.width : 180,
+                height: item.height ? item.height : 220,
+              }}
+              position={{
+                x: item.x,
+                y: item.y,
+              }}
+              bounds="parent"
+              disableDragging={false}
+              enableResizing={{
+                bottomRight: true
+              }}
+              dragGrid={[1, 1]}
+              onDragStop={(e, d) => {
+
+                const updatedItems = [...outfitItems];
+
+                updatedItems[index].x = d.x;
+                updatedItems[index].y = d.y;
+
+                setOutfitItems(updatedItems);
+
+              }}
+
+              onResizeStop={(e, direction, ref, delta, position) => {
+
+                const updatedItems = [...outfitItems];
+
+                updatedItems[index].width =
+                  parseInt(ref.style.width);
+
+                updatedItems[index].height =
+                  parseInt(ref.style.height);
+
+                updatedItems[index].x = position.x;
+
+                updatedItems[index].y = position.y;
+
+                setOutfitItems(updatedItems);
+
+              }}
+            >
+
+              <div
+                className="w-full h-full cursor-move drag-area"
+                onMouseDown={() => {
 
                   const updatedItems = [...outfitItems];
 
-                  updatedItems[index].x = d.x;
-                  updatedItems[index].y = d.y;
+                  const selectedItem = updatedItems.splice(index, 1)[0];
+
+                  updatedItems.push(selectedItem);
 
                   setOutfitItems(updatedItems);
+
                 }}
-                enableResizing={false}
               >
 
-                <div className="w-full h-full bg-zinc-50 rounded-2xl p-3 cursor-move shadow-sm">
+                <img
+                  src={item.image}
+                  alt={item.name}
+                  draggable={false}
+                  className="w-full h-full object-contain rounded-xl select-none pointer-events-none"
+                />
 
-                  <img
-                    src={item.image}
-                    alt={item.name}
-                    className="w-full h-56 object-cover rounded-xl"
-                  />
+              </div>
 
-                  <p className="mt-3 text-sm font-medium">
-                    {item.name}
-                  </p>
+            </Rnd>
 
-                </div>
-
-              </Rnd>
-
-            ))}
-          </>
+          ))}
 
           {outfitItems.length === 0 && (
 
             <div className="absolute top-6 left-6 text-zinc-400">
+
               Aquí aparecerán las prendas de tu outfit 👀
+
             </div>
 
           )}
@@ -322,6 +590,68 @@ export default function Home() {
         </div>
 
       </section>
+
+      {/* Right Tools Panel */}
+
+      <div
+        className={`bg-white border-l border-zinc-200 transition-all duration-300 overflow-hidden ${toolsOpen ? "w-72 p-6" : "w-12 p-2"
+          }`}
+      >
+
+        <button
+          onClick={() =>
+            setToolsOpen(!toolsOpen)
+          }
+          className="mb-6 text-zinc-500 hover:text-black"
+        >
+
+          {toolsOpen ? ">" : "<"}
+
+        </button>
+
+        {toolsOpen && (
+
+          <div className="space-y-8">
+
+            <div>
+
+              <h2 className="font-bold text-lg mb-4">
+                Herramientas
+              </h2>
+
+              <a
+                href="https://www.remove.bg/es"
+                target="_blank"
+                className="block w-full bg-black text-white text-center py-3 rounded-xl hover:opacity-90 transition"
+              >
+
+                Quitar Fondos
+
+              </a>
+
+            </div>
+
+            <div>
+
+              <h2 className="font-bold text-lg mb-4">
+                Ideas
+              </h2>
+
+              <button
+                className="w-full bg-zinc-200 py-3 rounded-xl"
+              >
+
+                Pinterest próximamente 👀
+
+              </button>
+
+            </div>
+
+          </div>
+
+        )}
+
+      </div>
 
       {/* Modal */}
       {showModal && (
@@ -331,7 +661,9 @@ export default function Home() {
           <div className="bg-white p-8 rounded-3xl w-[400px] space-y-4">
 
             <h2 className="text-2xl font-bold">
+
               Agregar Prenda
+
             </h2>
 
             <input
@@ -354,6 +686,23 @@ export default function Home() {
               className="w-full border border-zinc-300 rounded-xl p-3"
             />
 
+            <div className="border border-dashed border-zinc-300 rounded-xl p-4">
+
+              <p className="text-sm text-zinc-500 mb-3">
+
+                O subir desde dispositivo
+
+              </p>
+
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                className="w-full text-sm"
+              />
+
+            </div>
+
             <select
               value={newClothingCategory}
               onChange={(e) =>
@@ -365,7 +714,9 @@ export default function Home() {
               {Object.keys(clothes).map((category) => (
 
                 <option key={category}>
+
                   {category}
+
                 </option>
 
               ))}
@@ -378,14 +729,18 @@ export default function Home() {
                 onClick={createClothingItem}
                 className="flex-1 bg-black text-white py-3 rounded-xl"
               >
+
                 Guardar
+
               </button>
 
               <button
                 onClick={() => setShowModal(false)}
                 className="flex-1 bg-zinc-200 py-3 rounded-xl"
               >
+
                 Cancelar
+
               </button>
 
             </div>
@@ -397,5 +752,6 @@ export default function Home() {
       )}
 
     </main>
+
   );
 }
